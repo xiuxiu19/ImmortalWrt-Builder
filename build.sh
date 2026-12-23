@@ -123,12 +123,14 @@ chmod +x files/etc/uci-defaults/99-custom-lan
 pkgs='luci luci-i18n-base-zh-cn luci-theme-argon luci-app-ddns ddns-scripts-cloudflare curl ca-bundle luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools kmod-wireguard -dnsmasq dnsmasq-full -ip-tiny ip-full kmod-nft-tproxy kmod-nft-socket kmod-nft-nat nftables'
 for f in "$root"/local-apks/*.apk; do
   base=$(basename "$f" .apk)
-  # ImageBuilder expects bare names. Check selected versions after assembly.
   name=$(sed -E 's/-[0-9][^-]*(-r[0-9]+)?$//' <<< "$base")
-  pkgs+=" $name"
+  pkgs+=" $name=${base#"$name"-}"
   echo "$name $base" >> "$root/expected.txt"
 done
 echo "$pkgs"
+# Reset FormatPackages version for each package, including unpinned defaults.
+sed -i '/^define FormatPackages$/,/^endef$/s/$(eval pkg_name:=/$(eval pkg_ver:=)$(eval pkg_name:=/' Makefile
+grep -F '$(eval pkg_ver:=)$(eval pkg_name:=' Makefile
 # Only publish raw BIOS and UEFI images; skip optional disk conversions and ISO.
 sed -i -E '/^CONFIG_(ISO|QCOW2|VDI|VMDK|VHDX)_IMAGES=y$/d' .config
 grep -Fx 'CONFIG_GRUB_IMAGES=y' .config

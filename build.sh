@@ -33,8 +33,8 @@ sha256sum -c "inputs/$tool.sum"
 tar --zstd -xf "$file" -C work --strip-components=1
 cd work
 if [[ $tool == sdk ]]; then
-  # Keep the SDK's matching base feed, isolate all other sources.
-  awk '$2=="base"' feeds.conf.default > feeds.conf
+  # SDK may not define base. Lua and its headers come from the core tree.
+  echo 'src-git base https://github.com/immortalwrt/immortalwrt.git;openwrt-25.12' > feeds.conf
   while read -r repo rev; do
     case "$repo" in
       */openwrt-passwall-packages) feed=passwall_packages ;;
@@ -55,7 +55,11 @@ if [[ $tool == sdk ]]; then
   ./scripts/feeds update -i passwall_packages
   ./scripts/feeds install -p passwall_packages xray-core sing-box geoview chinadns-ng tcping v2ray-geoip v2ray-geosite
   ./scripts/feeds install -p packages golang1.27
-  ./scripts/feeds install -p passwall2 luci-app-passwall2
+  if [[ $1 == plugins ]]; then
+    ./scripts/feeds install -p base lua liblua
+    test -f package/feeds/base/lua/Makefile
+    ./scripts/feeds install -p passwall2 luci-app-passwall2
+  fi
   for pkg in xray-core sing-box geoview; do
     test "$(realpath package/feeds/passwall_packages/$pkg)" = "$(realpath feeds/passwall_packages/$pkg)"
   done

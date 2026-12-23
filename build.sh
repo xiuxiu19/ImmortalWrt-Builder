@@ -58,7 +58,11 @@ if [[ $tool == sdk ]]; then
   if [[ $1 == plugins ]]; then
     ./scripts/feeds install -p base lua liblua
     test -f package/feeds/base/lua/Makefile
-    ./scripts/feeds install -p passwall2 luci-app-passwall2
+    # Let ImageBuilder resolve runtime dependencies such as curl.
+    mkdir -p package/feeds/{luci,passwall2}
+    ln -sfn "$PWD/feeds/luci/modules/luci-base" package/feeds/luci/luci-base
+    ln -sfn "$PWD/feeds/passwall2/luci-app-passwall2" package/feeds/passwall2/luci-app-passwall2
+    test -f package/feeds/passwall2/luci-app-passwall2/Makefile
   fi
   for pkg in xray-core sing-box geoview; do
     test "$(realpath package/feeds/passwall_packages/$pkg)" = "$(realpath feeds/passwall_packages/$pkg)"
@@ -68,6 +72,10 @@ if [[ $tool == sdk ]]; then
 # CONFIG_ALL_KMODS is not set
 # CONFIG_ALL_NONSHARED is not set
 CONFIG_LUCI_LANG_zh_Hans=y
+# CONFIG_LUCI_SRCDIET is not set
+# CONFIG_LUCI_CSSTIDY is not set
+# CONFIG_LUCI_JSMIN is not set
+CONFIG_PACKAGE_luci-i18n-passwall2-zh-cn=m
 CONFIG_PACKAGE_luci-app-passwall2=m
 CONFIG_PACKAGE_luci-app-passwall2_Basic_Core_All=y
 CONFIG_PACKAGE_luci-app-passwall2_Nftables_Transparent_Proxy=y
@@ -86,10 +94,11 @@ CONFIG
     build passwall_packages xray-core
     names=(xray-core)
   else
+    make -j4 package/feeds/base/lua/host/compile package/feeds/luci/luci-base/host/compile
+    build passwall2 luci-app-passwall2
     for pkg in sing-box geoview chinadns-ng tcping v2ray-geodata; do
       build passwall_packages "$pkg"
     done
-    build passwall2 luci-app-passwall2
     names=(sing-box geoview chinadns-ng tcping v2ray-geoip v2ray-geosite luci-app-passwall2 luci-i18n-passwall2-zh-cn)
   fi
   for name in "${names[@]}"; do

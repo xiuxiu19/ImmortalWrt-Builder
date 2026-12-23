@@ -119,7 +119,10 @@ chmod +x files/etc/uci-defaults/99-custom-lan
 pkgs='luci luci-i18n-base-zh-cn luci-theme-argon luci-app-ddns ddns-scripts-cloudflare curl ca-bundle luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools kmod-wireguard -dnsmasq dnsmasq-full -ip-tiny ip-full kmod-nft-tproxy kmod-nft-socket kmod-nft-nat nftables'
 for f in "$root"/local-apks/*.apk; do
   base=$(basename "$f" .apk)
-  pkgs+=" $(sed -E 's/-([0-9][^-]*(-r[0-9]+)?)$/=\1/' <<< "$base")"
+  # ImageBuilder expects bare names. Check selected versions after assembly.
+  name=$(sed -E 's/-[0-9][^-]*(-r[0-9]+)?$//' <<< "$base")
+  pkgs+=" $name"
+  echo "$name $base" >> "$root/expected.txt"
 done
 echo "$pkgs"
 make image PROFILE=generic ROOTFS_PARTSIZE=1024 ROOTFS_FILESYSTEM=squashfs FILES="$PWD/files" PACKAGES="$pkgs" V=s
@@ -130,6 +133,10 @@ for suffix in combined combined-efi; do
 done
 cp *.manifest "$root/output/"
 cd "$root/output"
+while read -r name base; do
+  awk -v n="$name" -v b="$base" '$1==n && n "-" $NF==b {ok=1} END {exit !ok}' *.manifest ||
+    { echo "SDK package mismatch: $base"; exit 1; }
+done < "$root/expected.txt"
 for p in xray-core sing-box geoview luci-app-passwall2 luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools ddns-scripts-cloudflare; do
   grep -hE "^$p[[:space:]]" *.manifest >> "$GITHUB_STEP_SUMMARY"
 done

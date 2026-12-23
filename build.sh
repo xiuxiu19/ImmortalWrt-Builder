@@ -129,6 +129,10 @@ for f in "$root"/local-apks/*.apk; do
   echo "$name $base" >> "$root/expected.txt"
 done
 echo "$pkgs"
+# Only publish raw BIOS and UEFI images; skip optional disk conversions and ISO.
+sed -i -E '/^CONFIG_(ISO|QCOW2|VDI|VMDK|VHDX)_IMAGES=y$/d' .config
+grep -Fx 'CONFIG_GRUB_IMAGES=y' .config
+grep -Fx 'CONFIG_GRUB_EFI_IMAGES=y' .config
 make image PROFILE=generic ROOTFS_PARTSIZE=1024 ROOTFS_FILESYSTEM=squashfs FILES="$PWD/files" PACKAGES="$pkgs" V=s
 cd bin/targets/x86/64
 for suffix in combined combined-efi; do

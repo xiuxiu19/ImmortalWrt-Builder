@@ -23,6 +23,10 @@ if [[ $1 == prepare ]]; then
 fi
 mkdir output work
 sudo apt-get update -qq
+if [[ $1 == image ]]; then
+  sudo apt-get install -y --no-install-recommends qemu-utils
+  qemu-img --version
+fi
 sudo apt-get install -y build-essential clang flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync unzip zstd libelf-dev swig libfuse2t64
 df -h .
 tool=sdk

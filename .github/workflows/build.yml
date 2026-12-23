@@ -1,0 +1,77 @@
+name: Build ImmortalWrt x86-64
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: x86-64-snapshot
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash build.sh prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inputs
+          path: inputs/
+          retention-days: 2
+  sdk:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [xray, plugins]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs
+          path: inputs
+      - run: bash build.sh ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.group }}
+          path: output/*.apk
+          if-no-files-found: error
+          retention-days: 2
+  image:
+    needs: sdk
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: inputs
+          path: inputs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          merge-multiple: true
+          path: local-apks
+      - run: bash build.sh image
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ImmortalWrt-x86-64
+          path: output/
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    needs: image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ImmortalWrt-x86-64
+          path: firmware
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "x86-64-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" firmware/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --notes '25.12-SNAPSHOT · x86-64 · Untested on hardware. Set a password before connecting WAN.'

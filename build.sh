@@ -121,6 +121,15 @@ uci commit network
 LAN
 chmod +x files/etc/uci-defaults/99-custom-lan
 pkgs='luci luci-i18n-base-zh-cn luci-theme-argon luci-app-ddns ddns-scripts-cloudflare curl ca-bundle luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools kmod-wireguard -dnsmasq dnsmasq-full -ip-tiny ip-full kmod-nft-tproxy kmod-nft-socket kmod-nft-nat nftables'
+extras=(
+  haproxy
+  luci-i18n-autoreboot-zh-cn
+  luci-i18n-ddns-zh-cn
+  luci-i18n-firewall-zh-cn
+  luci-i18n-package-manager-zh-cn
+  luci-i18n-upnp-zh-cn
+)
+pkgs+=" ${extras[*]}"
 for f in "$root"/local-apks/*.apk; do
   base=$(basename "$f" .apk)
   name=$(sed -E 's/-[0-9][^-]*(-r[0-9]+)?$//' <<< "$base")
@@ -147,8 +156,9 @@ while read -r name base; do
   awk -v n="$name" -v b="$base" '$1==n && n "-" $NF==b {ok=1} END {exit !ok}' *.manifest ||
     { echo "SDK package mismatch: $base"; exit 1; }
 done < "$root/expected.txt"
-for p in xray-core sing-box geoview luci-app-passwall2 luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools ddns-scripts-cloudflare; do
-  grep -hE "^$p[[:space:]]" *.manifest >> "$GITHUB_STEP_SUMMARY"
+for p in "${extras[@]}" xray-core sing-box geoview luci-app-passwall2 luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools ddns-scripts-cloudflare; do
+  grep -hE "^$p[[:space:]]" *.manifest >> "$GITHUB_STEP_SUMMARY" ||
+    { echo "Missing firmware package: $p"; exit 1; }
 done
 cp ../inputs/{sources.txt,*.sum} .
 sha256sum *.img.gz > SHA256SUMS

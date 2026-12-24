@@ -1,0 +1,89 @@
+name: "Lab C - x86-64 standalone ImageBuilder and SDK"
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: base-lab-x86-64
+jobs:
+  base:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare clean runner
+        run: |
+          df -h .
+          free -h
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential clang lld llvm flex bison gawk gettext libncurses-dev libssl-dev python3-setuptools python3-pyelftools rsync unzip zstd libelf-dev swig libfuse2t64 autoconf automake autopoint bzip2 cmake cpio curl device-tree-compiler file g++-multilib git gperf help2man intltool libgmp-dev libmpc-dev libmpfr-dev libtool libyaml-dev ninja-build patch pkgconf python3-ply python3-docutils re2c squashfs-tools subversion texinfo wget xsltproc xxd zlib1g-dev
+          df -BG --output=avail . | awk 'NR==2 {exit ($1+0 < 65)}'
+      - name: Configure openwrt-25.12
+        run: |
+          git clone --depth 1 -b openwrt-25.12 https://github.com/immortalwrt/immortalwrt.git src
+          cd src
+          git rev-parse HEAD
+          cat target/linux/generic/kernel-6.12
+          grep -E '^src-git (packages|luci) ' feeds.conf.default > feeds.conf
+          ./scripts/feeds update -a
+          for f in packages luci; do git -C feeds/$f rev-parse HEAD; done
+          ./scripts/feeds install luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard ddns-scripts-cloudflare haproxy curl
+          cat > .config <<'EOF'
+          CONFIG_TARGET_x86=y
+          CONFIG_TARGET_x86_64=y
+          CONFIG_TARGET_x86_64_DEVICE_generic=y
+          CONFIG_IB=y
+          CONFIG_IB_STANDALONE=y
+          CONFIG_SDK=y
+          CONFIG_TARGET_ROOTFS_SQUASHFS=y
+          CONFIG_TARGET_ROOTFS_PARTSIZE=1024
+          CONFIG_GRUB_IMAGES=y
+          CONFIG_GRUB_EFI_IMAGES=y
+          CONFIG_TARGET_IMAGES_GZIP=y
+          CONFIG_LUCI_LANG_zh_Hans=y
+          # CONFIG_TARGET_ROOTFS_EXT4FS is not set
+          # CONFIG_ISO_IMAGES is not set
+          # CONFIG_QCOW2_IMAGES is not set
+          # CONFIG_VDI_IMAGES is not set
+          # CONFIG_VMDK_IMAGES is not set
+          # CONFIG_VHDX_IMAGES is not set
+          # CONFIG_PACKAGE_dnsmasq is not set
+          # CONFIG_PACKAGE_ip-tiny is not set
+          EOF
+          for pkg in luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard wireguard-tools kmod-wireguard ddns-scripts-cloudflare haproxy curl grub2 grub2-efi dnsmasq-full ip-full kmod-nft-tproxy kmod-nft-socket kmod-tun; do
+            echo "CONFIG_PACKAGE_$pkg=y" >> .config
+          done
+          make defconfig 2>&1 | tee ../config.log
+          ! grep -q 'recursive dependency detected' ../config.log || exit 1
+          for key in TARGET_x86_64_DEVICE_generic IB IB_STANDALONE SDK USE_APK; do grep -Fx "CONFIG_$key=y" .config; done
+      - name: Build and measure
+        run: |
+          cd src
+          (while true; do df -B1 --output=avail . | tail -1 >> ../space; sleep 15; done) &
+          monitor=$!
+          trap 'kill "$monitor" || true' EXIT
+          make download -j4
+          make -j4 || make -j1 V=s
+      - name: Verify local packages and smoke-test archives
+        run: |
+          cd src/bin/targets/x86/64
+          sha256sum *sdk*.tar.zst *imagebuilder*.tar.zst
+          du -h *.tar.zst
+          mkdir "$RUNNER_TEMP/ib" "$RUNNER_TEMP/sdk"
+          tar --zstd -xf *sdk*.tar.zst --strip-components=1 -C "$RUNNER_TEMP/sdk"
+          tar --zstd -xf *imagebuilder*.tar.zst --strip-components=1 -C "$RUNNER_TEMP/ib"
+          cc=( "$RUNNER_TEMP"/sdk/staging_dir/toolchain-*/bin/x86_64-*-gcc )
+          "${cc[0]}" -dumpmachine
+          cd "$RUNNER_TEMP/ib"
+          make info
+          make manifest PROFILE=generic PACKAGES="grub2 grub2-efi kmod-wireguard wireguard-tools luci-proto-wireguard ddns-scripts-cloudflare haproxy luci-app-autoreboot luci-app-ddns luci-app-upnp" > ../lab.manifest
+          for pkg in kernel grub2 grub2-efi kmod-wireguard wireguard-tools luci-proto-wireguard ddns-scripts-cloudflare haproxy luci-app-autoreboot luci-app-ddns luci-app-upnp; do
+            grep -E "^$pkg[[:space:]]" ../lab.manifest
+          done
+      - name: Report measurements
+        if: always()
+        run: |
+          df -h .
+          if test -s space; then
+            awk 'NR==1 {start=min=$1} $1<min {min=$1} END {printf "Peak additional disk use %.2f GiB; minimum free %.2f GiB (15s samples)\n",(start-min)/1073741824,min/1073741824}' space | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

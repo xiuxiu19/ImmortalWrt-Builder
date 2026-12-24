@@ -53,12 +53,12 @@ jobs:
           # CONFIG_PACKAGE_dnsmasq is not set
           # CONFIG_PACKAGE_ip-tiny is not set
           EOF
-          for pkg in coreutils coreutils-base64 coreutils-nohup coreutils-timeout lyaml unzip luci-compat luci-lib-jsonc libuci-lua lua ca-bundle resolveip kmod-nft-nat lm-sensors luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard wireguard-tools kmod-wireguard ddns-scripts-cloudflare haproxy curl grub2 grub2-efi dnsmasq-full ip-full kmod-nft-tproxy kmod-nft-socket kmod-tun; do
+          for pkg in coreutils coreutils-base64 coreutils-nohup coreutils-timeout lyaml unzip luci-compat luci-lib-jsonc libuci-lua lua ca-bundle resolveip kmod-nft-nat lm-sensors luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard wireguard-tools kmod-wireguard ddns-scripts-cloudflare haproxy curl grub2 grub2-efi dnsmasq-full ip-full kmod-nft-tproxy kmod-nft-socket kmod-inet-diag kmod-netlink-diag kmod-tun; do
             echo "CONFIG_PACKAGE_$pkg=y" >> .config
           done
           make defconfig 2>&1 | tee ../config.log
           ! grep -q 'recursive dependency detected' ../config.log || exit 1
-          for key in TARGET_x86_64_DEVICE_generic IB IB_STANDALONE SDK USE_APK PACKAGE_lyaml PACKAGE_unzip PACKAGE_luci-compat PACKAGE_coreutils-timeout PACKAGE_lm-sensors; do grep -Fx "CONFIG_$key=y" .config; done
+          for key in TARGET_x86_64_DEVICE_generic IB IB_STANDALONE SDK USE_APK PACKAGE_kmod-inet-diag PACKAGE_kmod-netlink-diag PACKAGE_lyaml PACKAGE_unzip PACKAGE_luci-compat PACKAGE_coreutils-timeout PACKAGE_lm-sensors; do grep -Fx "CONFIG_$key=y" .config; done
       - name: Build and measure
         run: |
           cd src
@@ -138,7 +138,7 @@ jobs:
           test -n "$version"
           test "$version" = "6.12$(awk '/^LINUX_VERSION-6.12 / {print $3}' ../../src/target/linux/generic/kernel-6.12)"
           grep -F "kmod-wireguard " *.manifest | grep -F "$version-"
-          for pkg in luci-theme-argon luci-app-ddns ddns-scripts kmod-tun lm-sensors; do
+          for pkg in luci-theme-argon luci-app-ddns ddns-scripts kmod-inet-diag kmod-netlink-diag kmod-tun lm-sensors; do
             grep -E "^$pkg[[:space:]]" *.manifest
           done
           wc -l *.manifest

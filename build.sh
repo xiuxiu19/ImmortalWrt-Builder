@@ -122,6 +122,8 @@ LAN
 chmod +x files/etc/uci-defaults/99-custom-lan
 pkgs='luci luci-i18n-base-zh-cn luci-theme-argon luci-app-ddns ddns-scripts-cloudflare curl ca-bundle luci-app-upnp luci-app-autoreboot luci-proto-wireguard wireguard-tools kmod-wireguard -dnsmasq dnsmasq-full -ip-tiny ip-full kmod-nft-tproxy kmod-nft-socket kmod-nft-nat nftables'
 extras=(
+  grub2
+  grub2-efi
   haproxy
   luci-i18n-autoreboot-zh-cn
   luci-i18n-ddns-zh-cn

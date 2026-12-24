@@ -27,7 +27,7 @@ jobs:
           grep -E '^src-git (packages|luci) ' feeds.conf.default > feeds.conf
           ./scripts/feeds update -a
           for f in packages luci; do git -C feeds/$f rev-parse HEAD; done
-          ./scripts/feeds install luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard ddns-scripts-cloudflare haproxy curl
+          ./scripts/feeds install lm-sensors luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard ddns-scripts-cloudflare haproxy curl
           cat > .config <<'EOF'
           CONFIG_TARGET_x86=y
           CONFIG_TARGET_x86_64=y
@@ -50,12 +50,12 @@ jobs:
           # CONFIG_PACKAGE_dnsmasq is not set
           # CONFIG_PACKAGE_ip-tiny is not set
           EOF
-          for pkg in luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard wireguard-tools kmod-wireguard ddns-scripts-cloudflare haproxy curl grub2 grub2-efi dnsmasq-full ip-full kmod-nft-tproxy kmod-nft-socket kmod-tun; do
+          for pkg in lm-sensors luci luci-theme-argon luci-app-autoreboot luci-app-ddns luci-app-upnp luci-proto-wireguard wireguard-tools kmod-wireguard ddns-scripts-cloudflare haproxy curl grub2 grub2-efi dnsmasq-full ip-full kmod-nft-tproxy kmod-nft-socket kmod-tun; do
             echo "CONFIG_PACKAGE_$pkg=y" >> .config
           done
           make defconfig 2>&1 | tee ../config.log
           ! grep -q 'recursive dependency detected' ../config.log || exit 1
-          for key in TARGET_x86_64_DEVICE_generic IB IB_STANDALONE SDK USE_APK; do grep -Fx "CONFIG_$key=y" .config; done
+          for key in TARGET_x86_64_DEVICE_generic IB IB_STANDALONE SDK USE_APK PACKAGE_lm-sensors; do grep -Fx "CONFIG_$key=y" .config; done
       - name: Build and measure
         run: |
           cd src

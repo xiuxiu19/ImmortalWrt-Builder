@@ -62,6 +62,8 @@ if [[ $tool == sdk ]]; then
   if [[ $1 == plugins ]]; then
     ./scripts/feeds install -p base lua liblua
     test -f package/feeds/base/lua/Makefile
+    ./scripts/feeds install -p packages dkjson
+    test -f package/feeds/packages/dkjson/Makefile
     # Let ImageBuilder resolve runtime dependencies such as curl.
     mkdir -p package/feeds/{luci,passwall2}
     ln -sfn "$PWD/feeds/luci/modules/luci-base" package/feeds/luci/luci-base
